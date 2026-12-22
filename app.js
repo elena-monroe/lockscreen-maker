@@ -443,6 +443,44 @@ $("library").addEventListener("click", (e) => {
   }
 });
 
+// ---------- paste many prompts ----------
+// Brand colour pairs that read well: [card, text].
+const PAIRS = [["#1F2751", "#FAF7F0"], ["#FAF7F0", "#1F2751"], ["#EEE9DF", "#2A2A2D"], ["#2A2A2D", "#EEE9DF"], ["#776E62", "#FAF7F0"], ["#C7CADB", "#1F2751"]];
+const BULK_SHAPES = ["1:1", "1:1", "4:5", "3:4", "3:2"];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const parsePrompts = (txt) => txt.split(/\r?\n/)
+  .map((l) => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, "").replace(/^["“]|["”]$/g, "").trim())
+  .filter(Boolean);
+$("bulkMake").onclick = () => {
+  const prompts = parsePrompts($("bulkText").value), msg = $("bulkMsg");
+  if (!prompts.length) { msg.textContent = "Paste some prompts first, one per line."; return; }
+  const pool = [...prompts].sort(() => Math.random() - 0.5);
+  const d = dev();
+  if (layout(d.w, d.h).full) { msg.textContent = "The screen is already full. Tap Start over or remove some tiles first."; return; }
+  let lastPair = null, made = 0;
+  const cards = [];
+  commit(() => {
+    while (pool.length && !layout(d.w, d.h).full) {
+      let pair; do { pair = pick(PAIRS); } while (pair === lastPair);
+      lastPair = pair;
+      const card = { id: uid(), kind: "text", text: pool.pop(), font: pick(FONTS).id, bg: pair[0], color: pair[1], align: "center", aspect: pick(BULK_SHAPES), size: "m" };
+      S.items.push(card); cards.push(card); made++;
+    }
+  });
+  cards.forEach((c) => loadFont(c.font));
+  const cat = $("bulkCat").value.trim();
+  if (cat) { // save every prompt, including ones that didn't fit on this screen
+    const extra = pool.map((text) => { const pr = pick(PAIRS); return { text, font: pick(FONTS).id, bg: pr[0], color: pr[1], align: "center", aspect: pick(BULK_SHAPES), size: "m" }; });
+    library.push(...[...cards, ...extra].map((c) => ({ id: uid(), category: cat, ...cardFields(c) })));
+    saveLib(); renderLibrary();
+  }
+  const left = pool.length;
+  msg.textContent = `Made ${made} card${made === 1 ? "" : "s"}` +
+    (left ? `. ${left} prompt${left === 1 ? "" : "s"} didn't fit, so tap again after Start over for a different mix.` :
+      layout(d.w, d.h).full ? "." : ". The screen isn't full yet: paste more prompts, or fill the rest with pins from the Pins tab.") +
+    (cat ? ` Saved all ${prompts.length} to “${cat}”.` : "");
+};
+
 // ---------- text card tab ----------
 $("newText").innerHTML = textFields("new", S.draft);
 bindText("new", () => S.draft, (fn) => { if (fn) { fn(); save(); } });
