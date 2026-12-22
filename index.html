@@ -73,26 +73,40 @@ input[type=color]{width:40px;height:36px;border:1px solid var(--line);border-rad
 .tray img{display:block;width:100%;height:auto}
 .tray button.used::after{content:"✓";position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;background:var(--midnight);color:var(--ivory);font-size:12px;display:grid;place-items:center;border:1px solid var(--ivory)}
 .tray button:hover img{opacity:.85}
+.tray button.used img{opacity:.55}
+.tray button.used:hover img{opacity:.4}
 .note{font-size:13.5px;color:var(--mute);margin:0}
 .err{color:light-dark(#9b2c2c,#f2b8b5)}
 .sel{border-top:1px solid var(--head);padding:16px 0 0;display:flex;flex-direction:column;gap:14px;margin:20px 20px 0}
 .sel h2,.pane h2{font:500 19px/1.2 var(--body);color:var(--head);margin:0}
 .sel .acts{display:flex;flex-wrap:wrap;gap:6px}
 .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;overflow:hidden;background:var(--panel)}
-#cv{height:100%;max-height:calc(100vh - 160px);max-width:100%;border-radius:clamp(20px,4vh,44px);box-shadow:0 0 0 6px var(--midnight),0 0 0 7px var(--line);touch-action:none;cursor:grab;background:#000}
+#cv{height:100%;max-height:calc(100vh - 200px);max-width:100%;border-radius:clamp(20px,4vh,44px);box-shadow:0 0 0 6px var(--midnight),0 0 0 7px var(--line);touch-action:none;cursor:grab;background:#000}
 #cv.dragging{cursor:grabbing}
 .hint{color:var(--mute);text-align:center;margin:0}
+.stagebar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;min-height:40px;align-items:center}
+.stagebar .btn{min-height:40px}
+.btn.danger{background:var(--acc);color:var(--acc-ink)}
+.save{display:flex;gap:8px;align-items:flex-end}
+.save label{flex:1}
+.lib h3{font:400 11px/1.6 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin:14px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
+.lib h3:first-child{margin-top:0}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.card{position:relative}
+.card > button:first-child{width:100%;aspect-ratio:1;border:1px solid var(--line);padding:8px;cursor:pointer;display:grid;place-items:center;text-align:center;font-size:13px;line-height:1.2;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
+.card .x{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mute);cursor:pointer;font-size:13px;line-height:1;padding:0}
 dialog{border:1px solid var(--line);border-radius:0;padding:24px;background:var(--bg);color:var(--ink);max-width:min(92vw,520px)}
 dialog::backdrop{background:rgba(31,39,81,.6)}
 dialog img{display:block;max-height:60vh;max-width:100%;margin:0 auto 16px;border:1px solid var(--line);padding:5px}
 dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
-@media(max-width:860px){main{grid-template-columns:1fr;height:auto}aside{border-right:0;border-top:1px solid var(--line);order:2}.stage{height:70vh}#cv{max-height:calc(70vh - 60px)}h1 .logo{width:120px}h1 small{display:none}}
+@media(max-width:860px){main{grid-template-columns:1fr;height:auto}aside{border-right:0;border-top:1px solid var(--line);order:2}.stage{height:70vh}#cv{max-height:calc(70vh - 100px)}h1 .logo{width:120px}h1 small{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <h1 id="brand">Lock screen <span>maker</span></h1>
+  <button class="btn sm" id="startOver" title="Clear every tile (Undo brings them back)">Start over</button>
   <button class="btn sm" id="undo" title="Undo (⌘Z)">Undo</button>
   <button class="btn sm" id="redo" title="Redo (⇧⌘Z)">Redo</button>
   <button class="btn pri" id="export">Export PNG</button>
@@ -124,7 +138,11 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
       <h2>New text card</h2>
       <div id="newText"></div>
       <button class="btn pri" id="addText">Add to wallpaper</button>
+      <div id="saveNew"></div>
       <p class="note">Text sizes itself to fit the card. Click a card on the wallpaper to edit it.</p>
+      <h2>Saved cards</h2>
+      <div id="library"></div>
+      <datalist id="cats"></datalist>
     </section>
 
     <section class="pane" id="pane-layout">
@@ -149,6 +167,11 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
 
   <section class="stage">
     <canvas id="cv" aria-label="Wallpaper preview. Drag tiles to rearrange."></canvas>
+    <div class="stagebar" id="stagebar">
+      <button class="btn sm" id="stUp" aria-label="Move selected tile earlier">← Earlier</button>
+      <button class="btn sm danger" id="stRemove">Remove</button>
+      <button class="btn sm" id="stDown" aria-label="Move selected tile later">Later →</button>
+    </div>
     <p class="hint k" id="hint">Drag a tile onto another to move it there · click to select · Delete removes</p>
   </section>
 </main>
@@ -163,7 +186,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
   </div>
 </dialog>
 
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

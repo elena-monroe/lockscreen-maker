@@ -84,10 +84,13 @@ function restore(json) {
 }
 function undo() { if (past.length) { future.push(snapshot()); restore(past.pop()); } }
 function redo() { if (future.length) { past.push(snapshot()); restore(future.pop()); } }
+$("undo").onclick = undo;
+$("redo").onclick = redo;
 function changed() {
   save();
   $("undo").disabled = !past.length;
   $("redo").disabled = !future.length;
+  $("startOver").disabled = !S.items.length;
   renderSel();
   renderTrayMarks();
   draw();
@@ -359,6 +362,8 @@ function editSel(fn) {
 let selRendered = null;
 function renderSel() {
   const it = selItem(), box = $("selbox");
+  // The bar under the phone shows only while a tile is selected (it keeps its space so the phone doesn't jump).
+  $("stagebar").style.visibility = it ? "visible" : "hidden";
   if (!it) { box.innerHTML = ""; selRendered = null; return; }
   if (selRendered === it.id + it.kind) { // keep focus while typing; just refresh shape select
     const a = $("sel-shape"); if (a) a.value = it.aspect || "";
@@ -367,14 +372,14 @@ function renderSel() {
   selRendered = it.id + it.kind;
   box.innerHTML = `<div class="sel">
     <h2>Selected ${it.kind === "pin" ? "pin" : "text card"}</h2>
-    ${it.kind === "text" ? textFields("sel", it) : `<label>Shape<select id="sel-shape">${opts(ASPECTS, it.aspect || "")}</select></label>`}
+    ${it.kind === "text" ? textFields("sel", it) + saveForm("sel") : `<label>Shape<select id="sel-shape">${opts(ASPECTS, it.aspect || "")}</select></label>`}
     <div class="acts">
       <button class="btn sm" id="sel-up">← Earlier</button>
       <button class="btn sm" id="sel-down">Later →</button>
       <button class="btn sm" id="sel-dup">Duplicate</button>
       <button class="btn sm" id="sel-del">Remove</button>
     </div></div>`;
-  if (it.kind === "text") bindText("sel", selItem, editSel);
+  if (it.kind === "text") { bindText("sel", selItem, editSel); bindSave("sel", selItem); }
   else $("sel-shape").addEventListener("change", (e) => commit(() => { selItem().aspect = e.target.value || null; }));
   $("sel-up").onclick = () => moveSel(-1);
   $("sel-down").onclick = () => moveSel(1);
@@ -387,9 +392,63 @@ function renderSel() {
   };
 }
 
+$("stRemove").onclick = removeSel;
+$("stUp").onclick = () => moveSel(-1);
+$("stDown").onclick = () => moveSel(1);
+
+// ---------- saved text card library ----------
+// Kept apart from the wallpaper, so Start over and Undo never touch it.
+const LIB_KEY = "lsm-library-v1";
+let library = [];
+try { library = JSON.parse(localStorage.getItem(LIB_KEY) || "[]"); } catch (e) {}
+let lastDeleted = null;
+const saveLib = () => { try { localStorage.setItem(LIB_KEY, JSON.stringify(library)); } catch (e) {} };
+const cardFields = (c) => ({ text: c.text, font: c.font, color: c.color, bg: c.bg, align: c.align, aspect: c.aspect, size: c.size });
+const saveForm = (prefix) => `<div class="save">
+    <label>Category<input type="text" id="${prefix}-cat" list="cats" placeholder="e.g. Quotes" autocomplete="off"></label>
+    <button class="btn sm" type="button" id="${prefix}-save">Save card</button></div>`;
+function bindSave(prefix, getCard) {
+  $(`${prefix}-save`).onclick = () => {
+    const cat = $(`${prefix}-cat`).value.trim() || "Saved";
+    library.push({ id: uid(), category: cat, ...cardFields(getCard()) });
+    saveLib(); renderLibrary();
+    $(`${prefix}-save`).textContent = "Saved ✓";
+    setTimeout(() => { const b = $(`${prefix}-save`); if (b) b.textContent = "Save card"; }, 1500);
+  };
+}
+function renderLibrary() {
+  const cats = [...new Set(library.map((c) => c.category))].sort((a, b) => a.localeCompare(b));
+  $("cats").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
+  const undo = lastDeleted ? `<p class="note">Removed a saved card. <button class="btn sm" type="button" id="libUndo">Undo</button></p>` : "";
+  $("library").innerHTML = undo + (library.length ? `<div class="lib">${cats.map((cat) => `<h3>${esc(cat)}</h3><div class="cards">${
+    library.filter((c) => c.category === cat).map((c) => {
+      const f = fontOf(c.font);
+      return `<div class="card"><button type="button" data-lib="${esc(c.id)}" title="Add to wallpaper" style="background:${esc(c.bg)};color:${esc(c.color)};font-family:'${esc(f.family)}';font-style:${f.style};font-weight:${f.weight};text-align:${esc(c.align)}">${esc(c.text.slice(0, 60))}</button><button type="button" class="x" data-libdel="${esc(c.id)}" aria-label="Delete saved card">×</button></div>`;
+    }).join("")}</div>`).join("")}</div>` : `<p class="note">Cards you save show up here, grouped by category. Tap one to add it to the wallpaper.</p>`);
+  if (lastDeleted) $("libUndo").onclick = () => { library.splice(lastDeleted.at, 0, lastDeleted.card); lastDeleted = null; saveLib(); renderLibrary(); };
+}
+$("library").addEventListener("click", (e) => {
+  const add = e.target.closest("[data-lib]"), del = e.target.closest("[data-libdel]");
+  if (add) {
+    const c = library.find((x) => x.id === add.dataset.lib); if (!c) return;
+    const card = { id: uid(), kind: "text", ...cardFields(c) };
+    loadFont(card.font);
+    commit(() => S.items.push(card));
+    selected = card.id; renderSel(); draw();
+  }
+  if (del) {
+    const at = library.findIndex((x) => x.id === del.dataset.libdel); if (at < 0) return;
+    lastDeleted = { at, card: library[at] };
+    library.splice(at, 1); saveLib(); renderLibrary();
+  }
+});
+
 // ---------- text card tab ----------
 $("newText").innerHTML = textFields("new", S.draft);
 bindText("new", () => S.draft, (fn) => { if (fn) { fn(); save(); } });
+$("saveNew").innerHTML = saveForm("new");
+bindSave("new", () => S.draft);
+renderLibrary();
 $("addText").onclick = () => {
   const card = { id: uid(), kind: "text", ...S.draft };
   loadFont(card.font);
@@ -422,7 +481,11 @@ function renderTray() {
 }
 function renderTrayMarks() {
   const used = new Set(S.items.filter((i) => i.kind === "pin").map((i) => i.pin));
-  for (const el of $("tray").querySelectorAll("[data-pin]")) el.classList.toggle("used", used.has(el.dataset.pin));
+  for (const el of $("tray").querySelectorAll("[data-pin]")) {
+    const on = used.has(el.dataset.pin);
+    el.classList.toggle("used", on);
+    el.setAttribute("aria-pressed", on);
+  }
 }
 const pinItem = (p) => ({ id: uid(), kind: "pin", pin: p.id, src: p.src, w: p.w, h: p.h, color: p.color, aspect: null });
 
@@ -437,7 +500,7 @@ async function loadBoard(url, quiet) {
     S.boards = S.boards.filter((b) => b.key !== d.key);
     S.boards.push({ key: d.key, name: d.name, count: d.count, pins: d.pins });
     S.active = d.key;
-    msg.textContent = `Loaded ${d.count} pins from “${d.name}”. Click a pin to add it.`;
+    msg.textContent = `Loaded ${d.count} pins from “${d.name}”. Click a pin to add it, and click it again to take it off.`;
     $("boardUrl").value = "";
     save(); renderBoards();
   } catch (e) {
@@ -460,9 +523,15 @@ $("boards").addEventListener("click", (e) => {
 });
 $("tray").addEventListener("click", (e) => {
   const el = e.target.closest("[data-pin]"); if (!el) return;
-  const p = activeBoard().pins.find((x) => x.id === el.dataset.pin);
-  const item = pinItem(p);
-  commit(() => S.items.push(item));
+  const id = el.dataset.pin;
+  // A checked pin is already on the wallpaper: clicking it again takes it off.
+  if (S.items.some((i) => i.pin === id)) {
+    if (S.items.some((i) => i.pin === id && i.id === selected)) selected = null;
+    commit(() => { S.items = S.items.filter((i) => i.pin !== id); });
+    return;
+  }
+  const p = activeBoard().pins.find((x) => x.id === id);
+  commit(() => S.items.push(pinItem(p)));
 });
 $("addRandom").onclick = () => { // add random unused pins until every column reaches the bottom
   const used = new Set(S.items.map((i) => i.pin));
@@ -502,7 +571,9 @@ $("bg").addEventListener("input", (e) => { S.settings.bg = e.target.value; save(
 $("even").addEventListener("change", (e) => commit(() => { S.settings.even = e.target.checked; }));
 $("clock").addEventListener("change", (e) => { S.settings.clock = e.target.checked; save(); draw(); });
 $("shuffle").onclick = () => commit(() => { S.items.sort(() => Math.random() - 0.5); });
-$("clearAll").onclick = () => { if (S.items.length) { selected = null; commit(() => { S.items = []; }); } };
+const clearAll = () => { if (S.items.length) { selected = null; commit(() => { S.items = []; }); } };
+$("clearAll").onclick = clearAll;
+$("startOver").onclick = clearAll;
 
 $("bgSw").outerHTML = swatches("bg");
 
