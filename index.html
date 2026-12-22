@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lock screen maker</title>
+<meta name="description" content="Make iPhone lock screen wallpapers from Pinterest boards: a masonry grid of pins and text cards you can rearrange and export.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lock screens">
+<meta name="theme-color" content="#FAF7F0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500&family=Roboto+Mono:wght@400&family=Playfair+Display:ital,wght@0,500;1,500&family=Caveat:wght@600&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+/* Elena Monroe Photography brand: Midnight, Ivory, Linen, Charcoal, Driftwood, Fog.
+   DM Sans headings and body, Roboto Mono labels. Hairlines, no boxes or shadows. */
+:root{color-scheme:light dark;
+  --midnight:#1F2751;--ivory:#FAF7F0;--linen:#EEE9DF;--charcoal:#2A2A2D;--driftwood:#776E62;--fog:#C7CADB;
+  --bg:light-dark(var(--ivory),var(--midnight));--panel:light-dark(var(--linen),#273060);
+  --line:light-dark(rgba(31,39,81,.22),rgba(231,232,240,.22));--ink:light-dark(var(--charcoal),#E7E8F0);
+  --head:light-dark(var(--midnight),var(--ivory));--mute:light-dark(var(--driftwood),var(--fog));
+  --acc:light-dark(var(--midnight),var(--ivory));--acc-ink:light-dark(var(--ivory),var(--midnight));
+  --body:'DM Sans',system-ui,sans-serif;--mono:'Roboto Mono',ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15.5px/1.6 var(--body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+.k,label,.btn,.tabs button,.note.k{font:400 11px/1.6 var(--mono);letter-spacing:.2em;text-transform:uppercase}
+header{display:flex;align-items:center;gap:10px;padding:14px max(20px,env(safe-area-inset-left));padding-top:max(14px,env(safe-area-inset-top));border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{margin:0 auto 0 0;display:flex;align-items:center;gap:16px;font-weight:400}
+h1 .logo{display:block;width:150px;aspect-ratio:1336.3/437.73;background:var(--head);-webkit-mask:url(logo.svg) center/contain no-repeat;mask:url(logo.svg) center/contain no-repeat}
+h1 small{font:400 11px/1.6 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mute);padding-left:16px;border-left:1px solid var(--line)}
+h1 .plain{font:500 20px/1.1 var(--body);color:var(--head)}
+.btn{min-height:40px;padding:0 20px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:hover{background:var(--panel)}
+.btn.pri{background:var(--acc);color:var(--acc-ink)}
+.btn.pri:hover{opacity:.9}
+.btn.sm{min-height:36px;padding:0 14px;font-size:10.5px}
+.btn:disabled{opacity:.35;cursor:default;background:transparent}
+:focus-visible{outline:1px solid var(--acc);outline-offset:3px}
+main{display:grid;grid-template-columns:400px minmax(0,1fr);height:calc(100vh - 69px)}
+aside{border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column}
+.tabs{display:flex;gap:20px;padding:14px 20px 0;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:10px 0 12px;cursor:pointer;color:var(--mute);border-bottom:1px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--head);border-color:var(--head)}
+.pane{padding:20px;display:none;flex-direction:column;gap:16px}
+.pane.on{display:flex}
+label{display:flex;flex-direction:column;gap:6px;color:var(--mute)}
+label b{font-weight:400;color:var(--head)}
+label.row{flex-direction:row;align-items:center;gap:10px;color:var(--ink);font:400 14.5px/1.4 var(--body);letter-spacing:0;text-transform:none}
+input[type=text],input[type=url],select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:0;border:0;border-bottom:1px solid var(--line);background:var(--panel);font:400 16px/1.4 var(--body);letter-spacing:0;text-transform:none;color:var(--ink)}
+textarea{min-height:90px;resize:vertical;line-height:1.35}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+input[type=color]{width:40px;height:36px;border:1px solid var(--line);border-radius:0;background:none;padding:2px;cursor:pointer}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.colors{display:flex;gap:16px;flex-wrap:wrap}
+.colors > label{flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
+.sw{display:flex;gap:4px}
+.sw button{width:26px;height:26px;border:1px solid var(--line);border-radius:50%;cursor:pointer;padding:0}
+.inline{display:flex;gap:8px}
+.inline > :first-child{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--line);font:400 13.5px var(--body)}
+.chip button{border:0;background:none;cursor:pointer;padding:6px 4px 6px 14px;min-height:36px}
+.chip button + button{padding:6px 12px 6px 4px;color:var(--mute)}
+.chip.on{border-color:var(--head);color:var(--head)}
+.tray{columns:3;column-gap:6px}
+.tray button{display:block;width:100%;border:0;padding:0;margin:0 0 6px;overflow:hidden;cursor:pointer;position:relative;break-inside:avoid;background:var(--panel)}
+.tray img{display:block;width:100%;height:auto}
+.tray button.used::after{content:"✓";position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;background:var(--midnight);color:var(--ivory);font-size:12px;display:grid;place-items:center;border:1px solid var(--ivory)}
+.tray button:hover img{opacity:.85}
+.note{font-size:13.5px;color:var(--mute);margin:0}
+.err{color:light-dark(#9b2c2c,#f2b8b5)}
+.sel{border-top:1px solid var(--head);padding:16px 0 0;display:flex;flex-direction:column;gap:14px;margin:20px 20px 0}
+.sel h2,.pane h2{font:500 19px/1.2 var(--body);color:var(--head);margin:0}
+.sel .acts{display:flex;flex-wrap:wrap;gap:6px}
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;overflow:hidden;background:var(--panel)}
+#cv{height:100%;max-height:calc(100vh - 160px);max-width:100%;border-radius:clamp(20px,4vh,44px);box-shadow:0 0 0 6px var(--midnight),0 0 0 7px var(--line);touch-action:none;cursor:grab;background:#000}
+#cv.dragging{cursor:grabbing}
+.hint{color:var(--mute);text-align:center;margin:0}
+dialog{border:1px solid var(--line);border-radius:0;padding:24px;background:var(--bg);color:var(--ink);max-width:min(92vw,520px)}
+dialog::backdrop{background:rgba(31,39,81,.6)}
+dialog img{display:block;max-height:60vh;max-width:100%;margin:0 auto 16px;border:1px solid var(--line);padding:5px}
+dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+@media(max-width:860px){main{grid-template-columns:1fr;height:auto}aside{border-right:0;border-top:1px solid var(--line);order:2}.stage{height:70vh}#cv{max-height:calc(70vh - 60px)}h1 .logo{width:120px}h1 small{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="brand">Lock screen <span>maker</span></h1>
+  <button class="btn sm" id="undo" title="Undo (⌘Z)">Undo</button>
+  <button class="btn sm" id="redo" title="Redo (⇧⌘Z)">Redo</button>
+  <button class="btn pri" id="export">Export PNG</button>
+</header>
+<main>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="pins">Pins</button>
+      <button role="tab" aria-selected="false" data-tab="text">Text card</button>
+      <button role="tab" aria-selected="false" data-tab="layout">Layout</button>
+    </div>
+    <div id="selbox"></div>
+
+    <section class="pane on" id="pane-pins">
+      <form class="inline" id="boardForm">
+        <input type="url" id="boardUrl" placeholder="pinterest.com/you/board-name" autocomplete="off" aria-label="Pinterest board link">
+        <button class="btn pri" id="loadBtn">Load</button>
+      </form>
+      <p class="note" id="boardMsg">Paste a link to one of your public boards. You can load as many as you like.</p>
+      <div class="chips" id="boards"></div>
+      <div class="inline" id="trayActs" hidden>
+        <button class="btn sm" id="addRandom">Fill screen with random pins</button>
+        <button class="btn sm" id="addAll">Add all</button>
+      </div>
+      <div class="tray" id="tray"></div>
+    </section>
+
+    <section class="pane" id="pane-text">
+      <h2>New text card</h2>
+      <div id="newText"></div>
+      <button class="btn pri" id="addText">Add to wallpaper</button>
+      <p class="note">Text sizes itself to fit the card. Click a card on the wallpaper to edit it.</p>
+    </section>
+
+    <section class="pane" id="pane-layout">
+      <label>Phone
+        <select id="device"></select>
+      </label>
+      <label>Columns: <b id="colsV"></b><input type="range" id="cols" min="2" max="5" step="1"></label>
+      <div class="grid2">
+        <label>Gap: <b id="gapV"></b><input type="range" id="gap" min="0" max="30" step="1"></label>
+        <label>Edge: <b id="padV"></b><input type="range" id="pad" min="0" max="40" step="1"></label>
+      </div>
+      <label>Corner radius: <b id="radiusV"></b><input type="range" id="radius" min="0" max="40" step="1"></label>
+      <label>Space at top (0 = photos reach the top edge): <b id="topV"></b><input type="range" id="top" min="0" max="45" step="1"></label>
+      <label>Space at bottom (0 = photos reach the bottom edge): <b id="bottomV"></b><input type="range" id="bottom" min="0" max="20" step="1"></label>
+      <div class="colors"><label>Background <input type="color" id="bg"><span id="bgSw"></span></label></div>
+      <label class="row"><input type="checkbox" id="even"> Even bottom edge (crop the tiles that cross the bottom)</label>
+      <label class="row"><input type="checkbox" id="clock"> Show clock preview (not exported)</label>
+      <button class="btn sm" id="shuffle">Shuffle order</button>
+      <button class="btn sm" id="clearAll">Clear wallpaper</button>
+    </section>
+  </aside>
+
+  <section class="stage">
+    <canvas id="cv" aria-label="Wallpaper preview. Drag tiles to rearrange."></canvas>
+    <p class="hint k" id="hint">Drag a tile onto another to move it there · click to select · Delete removes</p>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <img id="outImg" alt="Exported wallpaper">
+  <p class="note" id="outNote"></p>
+  <div class="acts">
+    <button class="btn" id="closeDlg">Close</button>
+    <a class="btn" id="dl" download="lockscreen.png">Download PNG</a>
+    <button class="btn pri" id="share" hidden>Save to Photos</button>
+  </div>
+</dialog>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
