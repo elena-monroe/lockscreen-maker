@@ -143,8 +143,14 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
       <h2>Paste prompts</h2>
       <label>One prompt per line<textarea id="bulkText" rows="6" placeholder="how it felt, not how it looked&#10;slow mornings&#10;keep the light you love"></textarea></label>
       <label>Save them to a category too (optional)<input type="text" id="bulkCat" list="cats" placeholder="e.g. Prompts" autocomplete="off"></label>
+      <label>Mix in photos<select id="bulkMix">
+        <option value="0">Text cards only</option>
+        <option value="0.3">A few photos</option>
+        <option value="0.5" selected>Half photos, half text</option>
+        <option value="0.7">Mostly photos</option>
+      </select></label>
       <button class="btn pri" type="button" id="bulkMake">Make cards to fill the screen</button>
-      <p class="note" id="bulkMsg">Each line becomes its own card in a random brand colour, font and shape. Tap again for a fresh mix.</p>
+      <p class="note" id="bulkMsg">Each line becomes its own card in a random brand colour, font and shape. Photos come from the board open on the Pins tab.</p>
       <h2>Saved cards</h2>
       <div id="library"></div>
       <datalist id="cats"></datalist>
@@ -191,7 +197,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
   </div>
 </dialog>
 
-<script src="config.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

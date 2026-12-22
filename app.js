@@ -455,17 +455,25 @@ $("bulkMake").onclick = () => {
   const prompts = parsePrompts($("bulkText").value), msg = $("bulkMsg");
   if (!prompts.length) { msg.textContent = "Paste some prompts first, one per line."; return; }
   const pool = [...prompts].sort(() => Math.random() - 0.5);
+  const mix = +$("bulkMix").value;
+  const board = activeBoard();
+  const used = new Set(S.items.map((i) => i.pin));
+  const photos = mix && board ? board.pins.filter((p) => !used.has(p.id)).sort(() => Math.random() - 0.5) : [];
   const d = dev();
   if (layout(d.w, d.h).full) { msg.textContent = "The screen is already full. Tap Start over or remove some tiles first."; return; }
-  let lastPair = null, made = 0;
+  let lastPair = null, made = 0, bulkPhotos = 0;
   const cards = [];
   commit(() => {
-    while (pool.length && !layout(d.w, d.h).full) {
+    let photosAdded = 0;
+    while ((pool.length || photos.length) && !layout(d.w, d.h).full) {
+      // Photos fill in once the prompts run out; otherwise pick by the chosen mix.
+      if (photos.length && (!pool.length || Math.random() < mix)) { S.items.push(pinItem(photos.pop())); photosAdded++; continue; }
       let pair; do { pair = pick(PAIRS); } while (pair === lastPair);
       lastPair = pair;
       const card = { id: uid(), kind: "text", text: pool.pop(), font: pick(FONTS).id, bg: pair[0], color: pair[1], align: "center", aspect: pick(BULK_SHAPES), size: "m" };
       S.items.push(card); cards.push(card); made++;
     }
+    bulkPhotos = photosAdded;
   });
   cards.forEach((c) => loadFont(c.font));
   const cat = $("bulkCat").value.trim();
@@ -475,10 +483,12 @@ $("bulkMake").onclick = () => {
     saveLib(); renderLibrary();
   }
   const left = pool.length;
-  msg.textContent = `Made ${made} card${made === 1 ? "" : "s"}` +
+  const noBoard = mix && !board;
+  msg.textContent = `Made ${made} card${made === 1 ? "" : "s"}` + (bulkPhotos ? ` and added ${bulkPhotos} photo${bulkPhotos === 1 ? "" : "s"}` : "") +
     (left ? `. ${left} prompt${left === 1 ? "" : "s"} didn't fit, so tap again after Start over for a different mix.` :
-      layout(d.w, d.h).full ? "." : ". The screen isn't full yet: paste more prompts, or fill the rest with pins from the Pins tab.") +
-    (cat ? ` Saved all ${prompts.length} to “${cat}”.` : "");
+      layout(d.w, d.h).full ? "." : ". The screen isn't full yet: paste more prompts, or load a board on the Pins tab and mix in photos.") +
+    (cat ? ` Saved all ${prompts.length} to “${cat}”.` : "") +
+    (noBoard ? " To mix in photos, load a board on the Pins tab first." : "");
 };
 
 // ---------- text card tab ----------
