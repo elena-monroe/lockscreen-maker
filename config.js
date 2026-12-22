@@ -2,7 +2,7 @@
 window.LSM_CONFIG = {
   // Your Cloudflare Worker's address, e.g. "https://lockscreen.yourname.workers.dev".
   // Leave empty when running on your Mac with server.py.
-  apiBase: "",
+  apiBase: "https://lockscreen.elena-monroe47.workers.dev",
 
   // Branding, from the Elena Monroe brand guide.
   brand: {
